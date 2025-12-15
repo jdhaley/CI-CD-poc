@@ -1,0 +1,42 @@
+# task-build-image.yaml
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: build-and-push-ts-api
+spec:
+  workspaces:
+    - name: source
+      description: The Git repository volume.
+  params:
+    - name: IMAGE
+      type: string
+      description: Name of the ImageStreamTag to push the image to (e.g., ts-api-service:latest).
+    - name: BUILDER_IMAGE
+      type: string
+      description: The base image for Buildah execution.
+      default: quay.io/buildah/stable:v1.31.0
+
+  steps:
+    - name: build-image
+      image: $(params.BUILDER_IMAGE)
+      workingDir: $(workspaces.source.path)
+      script: |
+        #!/bin/bash
+        set -ex
+
+        # 1. Define the full image target path for the internal registry
+        # The image-registry service name is always 'image-registry.openshift-image-registry.svc:5000'
+        # The target path includes the project name (NAMESPACE) and the ImageStream name (IMAGE)
+        IMAGE_PATH="image-registry.openshift-image-registry.svc:5000/$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace)/$(params.IMAGE)"
+        
+        # 2. Build the image using the Dockerfile in the source workspace
+        buildah bud --format=oci --tls-verify=false -f Dockerfile -t "${IMAGE_PATH}" .
+
+        # 3. Authenticate to the internal OpenShift registry using the service account token
+        buildah login -u _ -p $(cat /var/run/secrets/kubernetes.io/serviceaccount/token) --tls-verify=false image-registry.openshift-image-registry.svc:5000
+        
+        # 4. Push the built image
+        buildah push --tls-verify=false "${IMAGE_PATH}"
+      securityContext:
+        # Ensures buildah runs as non-root, which is best practice and required by some SCCs.
+        runAsUser: 1000

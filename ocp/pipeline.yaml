@@ -1,0 +1,65 @@
+# pipeline.yaml
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: ts-api-ci-cd-poc
+spec:
+  workspaces:
+    - name: pipeline-ws
+      description: The shared workspace for source code and build context.
+  params:
+    - name: git-url
+      type: string
+      description: The URL of the Git repository for the Node/TS API.
+    - name: git-revision
+      type: string
+      description: The Git revision (branch or commit) to clone.
+      default: main
+    - name: image-tag
+      type: string
+      description: The ImageStreamTag (e.g., ts-api-service:latest).
+      default: ts-api-service:latest
+    - name: deployment-name
+      type: string
+      description: The Deployment resource name to update.
+      default: ts-api-service
+      
+  tasks:
+    # 1. Clone the Source Code
+    - name: fetch-source
+      taskRef:
+        name: git-clone 
+        kind: Task # Normally a common ClusterTask available in OpenShift, not available in the web Sandbox
+      workspaces:
+        - name: output
+          workspace: pipeline-ws
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+
+    # 2. Build and Push the Image
+    - name: build-image
+      runAfter:
+        - fetch-source
+      taskRef:
+        name: build-and-push-ts-api
+      workspaces:
+        - name: source
+          workspace: pipeline-ws
+      params:
+        - name: IMAGE
+          value: $(params.image-tag)
+
+    # 3. Deploy the new Image
+    - name: deploy-app
+      runAfter:
+        - build-image
+      taskRef:
+        name: deploy-ts-api
+      params:
+        - name: DEPLOYMENT_NAME
+          value: $(params.deployment-name)
+        - name: IMAGE
+          value: $(params.image-tag)

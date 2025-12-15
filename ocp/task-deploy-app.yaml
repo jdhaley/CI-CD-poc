@@ -1,0 +1,31 @@
+# task-deploy-app.yaml
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: deploy-ts-api
+spec:
+  params:
+    - name: DEPLOYMENT_NAME
+      type: string
+      description: The name of the Kubernetes Deployment to patch (ts-api-service).
+    - name: IMAGE
+      type: string
+      description: The new ImageStreamTag to use for the deployment.
+
+  steps:
+    - name: patch-deployment
+      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest # Use the OpenShift CLI image
+      script: |
+        #!/bin/bash
+        set -ex
+        
+        NAMESPACE=$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace)
+        
+        # Construct the full image path for the Deployment container spec
+        FULL_IMAGE_PATH="image-registry.openshift-image-registry.svc:5000/${NAMESPACE}/$(params.IMAGE)"
+
+        echo "Patching Deployment $(params.DEPLOYMENT_NAME) with image: ${FULL_IMAGE_PATH}"
+
+        # Patch the Deployment to use the new image. This triggers a rolling update.
+        oc patch deployment $(params.DEPLOYMENT_NAME) \
+           --patch "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"$(params.DEPLOYMENT_NAME)\",\"image\":\"${FULL_IMAGE_PATH}\"}]}}}}"

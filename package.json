@@ -1,0 +1,22 @@
+{
+	"name": "ts-mongo-api",
+	"version": "1.0.0",
+	"description": "POC OpenShift TS/Mongo API",
+	"main": "dist/server.js",
+	"scripts": {
+		"build": "tsc",
+		"start": "node dist/server.js",
+		"dev": "npm run build && npm run start"
+	},
+	"dependencies": {
+		"express": "^4.18.2",
+		"mongoose": "^8.0.3",
+		"dotenv": "^16.3.1"
+	},
+	"devDependencies": {
+		"@types/express": "^4.17.21",
+		"@types/node": "^20.10.6",
+		"typescript": "^5.3.3",
+		"ts-node": "^10.9.2"
+	}
+}

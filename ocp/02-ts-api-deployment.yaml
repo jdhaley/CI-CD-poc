@@ -1,0 +1,62 @@
+# 02-ts-api-deployment.yaml
+# 1. ImageStream - Where the CI pipeline pushes the built image
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: ts-api-service
+---
+# 2. Service - Exposes the API deployment internally
+apiVersion: v1
+kind: Service
+metadata:
+  name: ts-api-service
+  labels:
+    app: ts-api-service
+spec:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  selector:
+    app: ts-api-service
+---
+# 3. DeploymentConfig - The application deployment
+apiVersion: apps.openshift.io/v1
+kind: DeploymentConfig
+metadata:
+  name: ts-api-service
+  labels:
+    app: ts-api-service
+spec:
+  replicas: 1
+  selector:
+    app: ts-api-service
+  template:
+    metadata:
+      labels:
+        app: ts-api-service
+    spec:
+      containers:
+        - name: ts-api-service
+          # Initial image reference (this will change when the pipeline runs)
+          image: image-registry.openshift-image-registry.svc:5000/$(oc project -q)/ts-api-service:latest
+          ports:
+            - containerPort: 8080
+          env:
+            # Crucial: Connects the API to the MongoDB Service
+            - name: MONGO_URI
+              value: mongodb://mongodb:27017/ts_poc
+          resources:
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+  # This trigger ensures the DC redeploys when the 'ts-api-service' ImageStream is updated
+  triggers:
+    - type: ImageChange
+      imageChangeParams:
+        automatic: true
+        containerNames:
+          - ts-api-service
+        from:
+          kind: ImageStreamTag
+          name: ts-api-service:latest

@@ -1,0 +1,22 @@
+# Apply this to your cluster to start a run
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: ts-api-poc-run-
+spec:
+  pipelineRef:
+    name: ts-api-ci-cd-poc
+  workspaces:
+    - name: pipeline-ws
+      volumeClaimTemplate:
+        spec:
+          resources:
+            requests:
+              storage: 1Gi # Temporary storage for source code and build context
+          accessModes:
+            - ReadWriteOnce
+  params:
+    - name: git-url
+      value: https://github.com/jdhaley/CI-CD-poc.git
+    - name: git-revision
+      value: main
